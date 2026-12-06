@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIS 轉 EFFECT</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warehouse work tool, calm and exact
+   IDEA: a shipping slip being filled from the order book
+   PICTURE: the working tables themselves — orders on top, EFFECT slip below
+   COLOUR/TYPE: ice ground, ink, hot pink accent; Space Grotesk + Noto Sans TC
+   LAYOUT: three numbered steps stacked, wide tables scroll sideways */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3242);--ink:light-dark(#06222e,#e4f3f8);--mute:light-dark(#4a6b78,#9cbcc8);--line:light-dark(#c4e0ea,#1d4a5c);--soft:light-dark(#f2fafc,#0a2a38);--acc:#ff2e7e;--ok:light-dark(#0b7a55,#5fd4a6);--warn:light-dark(#a35c00,#ffc266);--bad:light-dark(#c0123c,#ff7a9a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(3vw,14px)}
+h1{font:700 clamp(28px,4vw,40px)/1.1 "Space Grotesk","Noto Sans TC",sans-serif;margin:0 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 18px}
+h2{font:700 19px/1.3 "Noto Sans TC",sans-serif;margin:0 0 12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2 b{font-family:"Space Grotesk";color:var(--acc)}
+.mute{color:var(--mute);font-size:14px}
+button,.btn{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:500 15px "Noto Sans TC",sans-serif;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input[type=text],input[type=number],select,textarea{font:15px inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:38px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;background:var(--soft)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.drop{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px dashed var(--line);border-radius:12px;padding:18px;background:var(--soft)}
+.drop.on{border-color:var(--acc)}
+#stat{font-weight:500}
+</style>
+<h1>MIS 受訂單 → EFFECT</h1>
+<p class="mute" style="margin:0 0 20px">倉庫出貨用：上傳 MIS 受訂單 → 選客戶和本次出貨項次 → 核對品號、品名、顏色 → 複製到 EFFECT 貼上。</p>
+
+<section class="card">
+<h2><b>1</b>上傳受訂單</h2>
+<label class="drop" id="drop"><input type="file" id="file" accept=".xls,.xlsx" multiple><span class="mute">選擇檔案，或把 MIS 匯出的受訂單 Excel 檔（.xls）拖到這裡，可一次放多個檔</span></label>
+<p id="stat" style="margin:10px 0 0"></p>
+</section>
+
+<style>
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.ord td{background:var(--soft);font-weight:500}
+.ord td span{font-weight:400;color:var(--mute);margin-left:10px}
+tr.sel td{background:light-dark(#fff0f6,#3a1430)}
+td input[type=checkbox],th input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.nonitem{color:var(--mute)}
+</style>
+<section class="card" id="s2" hidden>
+<h2><b>2</b>選客戶和項次 <span class="mute" id="selcnt"></span></h2>
+<div class="row">
+<input type="text" id="cq" placeholder="搜尋客戶代號或名稱，例：00231、SEDO" style="min-width:240px" aria-label="搜尋客戶">
+<select id="cust" aria-label="客戶"></select>
+<input type="text" id="q" placeholder="搜尋受訂單號、客戶訂單號、料號" style="flex:1;min-width:200px">
+<button type="button" id="clr">清除勾選</button>
+</div>
+<div class="scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="全選目前列出的項次" title="全選"></th><th>項次</th><th>料號</th><th>品名</th><th>色名 / 備註</th><th class="num">計價數量</th><th>單位</th><th class="num">單價</th></tr></thead><tbody id="orders"></tbody></table></div>
+</section>
+
+<style>
+.st{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid currentColor}
+.st.rule{color:var(--ok)}.st.dict{color:var(--ok)}.st.guess{color:var(--warn)}.st.manual{color:var(--bad)}
+.out input{width:100%}
+.out .w-ma{width:130px}.out .w-ten{min-width:250px}.out .w-mau{width:120px}.out .w-n{width:96px;text-align:right}
+.tc{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:3px;white-space:pre}
+.src{font-size:12px;color:var(--mute)}
+.warn{color:var(--warn);font-size:14px;margin:8px 0 0}
+#copy{min-width:200px}
+</style>
+<section class="card" id="s3" hidden>
+<h2><b>3</b>檢查後複製到 EFFECT</h2>
+<p class="mute" style="margin:0 0 10px">品名輸入一般越南文即可，複製時自動轉成 EFFECT 使用的 TCVN3 編碼（輸入框下方灰字為轉換結果）。修改過的品號、品名、顏色會存入對照表，同客戶、同料號、同色、同計價單位下次自動帶出。</p>
+<div class="scroll"><table class="out"><thead><tr><th>來源</th><th>MA VLSPHH</th><th>TEN（越南文）</th><th>MAU</th><th class="num">SO LUONG</th><th class="num">DON GIA</th><th>狀態</th></tr></thead><tbody id="res"></tbody></table></div>
+<datalist id="colors"></datalist>
+<div id="warns"></div>
+<div class="row" style="margin-top:14px">
+<button type="button" class="p" id="copy">複製到 EFFECT</button>
+<label class="mute"><input type="checkbox" id="hdr"> 包含標題列</label>
+<span id="msg" class="mute" role="status"></span>
+</div>
+<textarea id="out" readonly hidden style="width:100%;min-height:160px;font:12px ui-monospace,Menlo,monospace"></textarea>
+</section>
+
+<style>
+details.card summary{cursor:pointer;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.grid label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+</style>
+<style>
+#logt td{font-size:13px}.lf{white-space:nowrap}.old{color:var(--bad);text-decoration:line-through}.new{color:var(--ok);font-weight:500}
+</style>
+<details class="card" id="logbox">
+<summary>學習紀錄 <span class="mute" id="logcnt"></span></summary>
+<p class="mute">第 3 步修改過的品號、品名、顏色，會記錄系統預設值與修改後的值。按「複製學習紀錄」交給系統管理者，用來修正轉換規則。同客戶、同料號、同欄位只保留最後一次修改。</p>
+<div class="row"><button type="button" id="logcopy">複製學習紀錄</button><button type="button" id="logclr">清空紀錄</button><span class="mute" id="logmsg" role="status"></span></div>
+<div class="scroll"><table id="logt"><thead><tr><th>時間</th><th>客戶</th><th>受訂單</th><th>料號</th><th>品名／色名</th><th>單位</th><th>欄位</th><th>系統預設 → 你的修正</th><th></th></tr></thead><tbody id="logb"></tbody></table></div>
+<textarea id="logout" readonly hidden style="width:100%;min-height:140px;font:12px ui-monospace,Menlo,monospace;margin-top:10px"></textarea>
+</details>
+
+<details class="card">
+<summary>設定：會計科目、對照表</summary>
+<p class="mute">預設為 EFFECT 匯入範本的科目。實際發票使用 131 / 33311 / 6322 / 1553，請與會計確認後修改。</p>
+<div class="grid">
+<label>TK NO VAT<input type="text" id="tk1"></label>
+<label>TK CO VAT<input type="text" id="tk2"></label>
+<label>TK GIA VON<input type="text" id="tk3"></label>
+<label>TK KHO<input type="text" id="tk4"></label>
+</div>
+<p class="mute">對照表只存在這台電腦的瀏覽器。換電腦時：舊電腦按「匯出對照表」並複製內容 → 新電腦貼到下方框內 → 按「匯入對照表」。</p>
+<div class="row"><button type="button" id="exp">匯出對照表</button><button type="button" id="imp">匯入對照表</button><span class="mute" id="dictcnt"></span></div>
+<textarea id="dictbox" style="width:100%;min-height:120px;font:12px ui-monospace,Menlo,monospace" placeholder="匯出的內容顯示在這裡；匯入時把內容貼在這裡，再按「匯入對照表」"></textarea>
+</details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script id="core">
+/* ===== 核心邏輯（不碰畫面，可單獨測試） ===== */
+const U2T=(()=>{const U="áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵĂÂÊÔƠƯĐ",T="¸µ¶·¹¨¾»¼½Æ©ÊÇÈÉË®ÐÌÎÏÑªÕÒÓÔÖÝ×ØÜÞãßáâä«èåæçé¬íêëìîóïñòô­øõö÷ùýúûüþ¡¢£¤¥¦§";const m={};[...U].forEach((c,i)=>m[c]=T[i]);
+ /* 大寫帶聲調的字，TCVN3 用小寫碼 */
+ const L="ÁÀẢÃẠẮẰẲẴẶẤẦẨẪẬÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ";[...L].forEach(c=>m[c]=m[c.toLowerCase()]);return m})();
+const T2U=(()=>{const m={};for(const k in U2T){if(k===k.toLowerCase()||"ĂÂÊÔƠƯĐ".includes(k))m[U2T[k]]=k}return m})();
+const toTCVN=s=>[...String(s).normalize('NFC')].map(c=>U2T[c]||c).join('');
+const fromTCVN=s=>[...String(s)].map(c=>T2U[c]||c).join('');
+
+/* 讀 SEDO：一個工作表裡接了很多張受訂單 */
+function parseSEDO(rows){
+ const orders=[];let o=null;const S=v=>String(v??'').trim();
+ for(let r=0;r<rows.length;r++){const v=rows[r];
+  if(S(v[0])==='受訂單號：'){o={no:S(v[2]),items:[]};orders.push(o);continue}
+  if(!o)continue;
+  const k=S(v[0]);
+  if(k==='開單日期：'){o.date=S(v[2]);o.due=S(v[7])}
+  else if(k==='客戶簡稱：')o.cust=S(v[2]);
+  else if(k==='客戶訂單：')o.po=S(v[2]);
+  else if(k==='交易條件：')o.cur=S(v[11]);
+  else if(typeof v[0]==='number'&&v[0]>0&&S(v[1])){const n=rows[r+1]||[];
+   o.items.push({uid:o.no+'#'+v[0]+'#'+r,seq:v[0],pn:S(v[1]),qual:S(v[3]),col:S(v[4]),useQty:v[9],useUnit:S(v[10]),qty:v[11],unit:S(v[12]),price:v[13],amt:v[14],name:S(n[1]),colName:S(n[5]),note:S(n[8])});r++}
+ }
+ return orders}
+
+/* MIS 料號 → EFFECT 品號／品名（規則） */
+function ruleConvert(it){
+ const pn=it.pn,m=/^C(\d{4})([A-Z])([0-9A-Z])([A-Z])(.*)$/.exec(pn);
+ if(!m)return{ma:'',ten:'',st:'manual',why:'不是黏扣帶料號，請手填'};
+ const w=parseInt(m[1],10)/10,face=m[2],q=m[3],rest=m[5],last=pn.slice(-1);
+ const W=Number.isInteger(w)?String(w):String(w);
+ const glue=/9S/.test(rest),tn=q==='A',kb=last==='X'||/無邊/.test(it.name);
+ const Y=it.unit==='碼'?'Y':'',unitWhy=(it.unit==='碼'||it.unit==='公尺')?'':'計價單位是「'+it.unit+'」，不確定要不要加 Y';
+ if(face==='E')return{ma:Y+W+'E 010',ten:'Dây thun '+W+' mm',st:'guess',why:'鬆緊帶只看過一次，請確認'};
+ if(face!=='A'&&face!=='B')return{ma:'',ten:'',st:'manual',why:'特殊面別 '+face+'，請手填'};
+ const side=face==='A'?'gai':'bông';
+ let ten='Đai dán '+side,suf='001',why=[],st='rule';
+ if(glue){ten+=' bôi keo';suf='0002'}
+ if(q==='2'&&face==='B'){ten+=' không đánh lông';suf='0001'}
+ ten+=' '+W+' mm';if(tn)ten+=' TN';if(kb)ten+=' KB';
+ const ma=Y+W+face+(kb?'X':'')+(tn?' TN':'')+' '+suf;
+ if(glue&&tn)why.push('TN＋背膠');
+ if(q==='4')why.push('0.16 軟勾');
+ if(last==='H')why.push('高緯密');
+ if(m[4]==='F')why.push('FR 帶');
+ if(q==='2'&&face==='B')why.push('不刷毛');
+ if(!['1','A','2','4'].includes(q))why.push('品質碼 '+q);
+ if(unitWhy)why.push(unitWhy);
+ if(why.length)st='guess';
+ return{ma,ten,st,why:why.length?'沒看過的組合（'+why.join('、')+'），請確認':''}}
+
+/* 顏色推論 */
+const COLOR_ZH=[['雪白','White'],['本白','Natural'],['白','White'],['黑','Black'],['深藍','Navy'],['藍','Blue'],['紅','Red'],['橄欖','Olive'],['淺灰','Light Grey'],['深灰','Dark Grey'],['灰','Grey'],['綠','Green'],['深棕','Dark Brown'],['棕','Brown'],['咖啡','Brown'],['橘','Orange'],['橙','Orange'],['黃','Yellow'],['米','Beige'],['紫','Purple'],['粉','Pink'],['淺褐','Light Brown'],['褐','Brown'],['寶藍','Blue']];
+function colorFromNote(note){const s=String(note||'').trim();if(!s||/^ID=/i.test(s))return'';
+ if(/[\u4e00-\u9fff]/.test(s)){for(const[z,e]of COLOR_ZH)if(s.includes(z))return e;return''}
+ if(!/[A-Za-z]/.test(s))return'';return s.split('(')[0].split(',')[0].trim()}
+function inferColor(it){
+ if(it.col==='D000'||/特殊/.test(it.colName))return colorFromNote(it.note);
+ for(const[z,e]of COLOR_ZH)if(it.colName.includes(z))return e;
+ return colorFromNote(it.note)}
+const colorKey=it=>(it.col==='D000'||/特殊/.test(it.colName))?'note:'+colorFromNote(it.note):'col:'+it.colName;
+const itemKey=(cust,it)=>cust+'|'+it.pn+'|'+it.col+'|'+it.unit;
+const isGoods=it=>/^C/.test(it.pn);
+
+/* 一列 EFFECT（15 欄，跟 Sheet1 範本一樣） */
+const HEAD=['CHI TIET CAC KHOAN','MA VLSPHH','TEN','MAU','SO LUONG','DON GIA','NGTE','VND','THUE VAT','%CK','TIEN CK','TK NO VAT','TK CO VAT','TK GIA VON','TK KHO'];
+function effectRow(r,tk){const ten=toTCVN(r.ten);return[ten,r.ma,ten,toTCVN(r.mau),r.qty,r.price,'','','','','',tk[0],tk[1],tk[2],tk[3]]}
+const toTSV=rows=>rows.map(r=>r.map(c=>String(c??'').replace(/[\t\r\n]+/g,' ')).join('\t')).join('\r\n');
+if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseSEDO,ruleConvert,inferColor,colorKey,effectRow,toTSV,HEAD};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>typeof n==='number'?n.toLocaleString('en-US',{maximumFractionDigits:4}):esc(n);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let ORDERS=[],CUSTS=[],sel=new Set(),edits={};
+let LOG=load('m2e_log',[]);
+const FLD={ma:'品號',ten:'品名',mau:'顏色'};
+function fillCust(){const q=$('cq').value.trim().toLowerCase(),cur=$('cust').value;
+ const list=CUSTS.filter(c=>!q||c.toLowerCase().includes(q));
+ $('cust').innerHTML=(q?'':'<option value="">— 請選擇客戶 —</option>')+(list.length?'':'<option value="">找不到客戶</option>')+list.map(c=>`<option value="${esc(c)}">${esc(c)}（${ORDERS.filter(o=>o.cust===c).length} 張）</option>`).join('');
+ if(list.includes(cur))$('cust').value=cur;renderOrders()}
+let DICT=load('m2e_dict',{items:{},colors:{}});DICT.items??={};DICT.colors??={};
+const TK=load('m2e_tk',['13311','33311','6321','1552']);
+['tk1','tk2','tk3','tk4'].forEach((id,i)=>{$(id).value=TK[i];$(id).oninput=()=>{TK[i]=$(id).value.trim();store('m2e_tk',TK)}});
+const saveDict=()=>{store('m2e_dict',DICT);$('dictcnt').textContent=`對照表：${Object.keys(DICT.items).length} 個品項、${Object.keys(DICT.colors).length} 個顏色`};saveDict();
+
+/* 1. 讀檔 */
+async function readFiles(files){
+ const all=[];
+ for(const f of files){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  for(const n of wb.SheetNames){all.push(...parseSEDO(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})))}}
+  catch(e){$('stat').textContent='讀不到 '+f.name+'：'+e.message;return}}
+ const seen=new Set();ORDERS=all.filter(o=>o.no&&o.items.length&&!seen.has(o.no)&&seen.add(o.no));
+ sel.clear();edits={};
+ CUSTS=[...new Set(ORDERS.map(o=>o.cust))].sort();
+ $('stat').textContent=`讀到 ${ORDERS.length} 張受訂單、${CUSTS.length} 個客戶。`;
+ $('cq').value='';fillCust();
+ $('s2').hidden=!ORDERS.length;renderOrders();renderRes()}
+$('file').onchange=e=>readFiles(e.target.files);
+const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');readFiles(e.dataTransfer.files)};
+
+/* 2. 選項次 */
+const curOrders=()=>{const c=$('cust').value,q=$('q').value.trim().toLowerCase();if(!c)return[];
+ return ORDERS.filter(o=>o.cust===c&&(!q||[o.no,o.po,...o.items.map(i=>i.pn)].join(' ').toLowerCase().includes(q)))};
+function renderOrders(){
+ const os=curOrders();
+ $('orders').innerHTML=os.length?os.map(o=>{const all=o.items.every(i=>sel.has(i.uid));
+  return `<tr class="ord"><td><input type="checkbox" data-o="${esc(o.no)}" ${all?'checked':''} aria-label="整張"></td><td colspan="7">${esc(o.no)}<span>開單 ${esc(o.date)}　交期 ${esc(o.due)}　客戶訂單 ${esc(o.po)}　${esc(o.cur)}</span></td></tr>`+
+  o.items.map(i=>`<tr class="${sel.has(i.uid)?'sel':''} ${isGoods(i)?'':'nonitem'}"><td><input type="checkbox" data-i="${esc(i.uid)}" ${sel.has(i.uid)?'checked':''} aria-label="選這項"></td><td class="num">${i.seq}</td><td>${esc(i.pn)}</td><td>${esc(i.name)}</td><td>${esc(i.colName)}${i.note?'<br><span class="src">'+esc(i.note)+'</span>':''}</td><td class="num">${fmt(i.qty)}</td><td>${esc(i.unit)}</td><td class="num">${fmt(i.price)}</td></tr>`).join('')}).join('')
+  :`<tr><td colspan="8" class="mute">${$('cust').value?'找不到符合的受訂單':'請先選擇客戶'}</td></tr>`;
+ const its=os.flatMap(o=>o.items),n=its.filter(i=>sel.has(i.uid)).length;$('all').checked=its.length>0&&n===its.length;$('all').indeterminate=n>0&&n<its.length;$('all').disabled=!its.length;
+ $('selcnt').textContent=sel.size?`已選 ${sel.size} 項`:''}
+$('cust').onchange=renderOrders;$('cq').oninput=fillCust;$('q').oninput=renderOrders;
+$('all').onchange=e=>{for(const o of curOrders())for(const i of o.items)e.target.checked?sel.add(i.uid):sel.delete(i.uid);renderOrders();renderRes()};
+$('clr').onclick=()=>{sel.clear();renderOrders();renderRes()};
+$('orders').onchange=e=>{const t=e.target;
+ if(t.dataset.o){const o=ORDERS.find(x=>x.no===t.dataset.o);o.items.forEach(i=>t.checked?sel.add(i.uid):sel.delete(i.uid))}
+ else if(t.dataset.i){t.checked?sel.add(t.dataset.i):sel.delete(t.dataset.i)}
+ renderOrders();renderRes()};
+
+/* 3. 轉換 */
+function build(){const out=[];
+ for(const o of ORDERS)for(const it of o.items){if(!sel.has(it.uid))continue;
+  const k=itemKey(o.cust,it),d=DICT.items[k],r=ruleConvert(it),e=edits[it.uid]||{};
+  const ck=colorKey(it),mau=DICT.colors[ck]??inferColor(it);
+  let st=d?'dict':r.st,why=d?'用對照表':r.why;
+  const row={uid:it.uid,o,it,k,ck,ma:e.ma??d?.ma??r.ma,ten:e.ten??d?.ten??r.ten,mau:e.mau??mau,qty:e.qty??it.qty,price:e.price??it.price,st,why};
+  if(!row.mau){row.st=row.st==='manual'?'manual':'guess';row.why=(row.why?row.why+'；':'')+'顏色推不出來，請選'}
+  if(!row.ma||!row.ten){row.st='manual'}
+  out.push(row)}
+ return out}
+const LBL={rule:'規則',dict:'對照表',guess:'請確認',manual:'要手填'};
+function renderRes(){
+ const rows=build();$('s3').hidden=!rows.length;if(!rows.length)return;
+ const cs=new Set([...COLOR_ZH.map(x=>x[1]),...Object.values(DICT.colors)]);rows.forEach(r=>r.mau&&cs.add(r.mau));
+ $('colors').innerHTML=[...cs].filter(Boolean).sort().map(c=>`<option value="${esc(c)}">`).join('');
+ $('res').innerHTML=rows.map(r=>`<tr data-u="${esc(r.uid)}"><td><div>${esc(r.it.pn)}</div><div class="src">${esc(r.o.no)} #${r.it.seq}　${esc(r.it.name)}　${esc(r.it.colName)}${r.it.note?' / '+esc(r.it.note):''}</div></td>
+ <td><input type="text" class="w-ma" data-f="ma" value="${esc(r.ma)}" aria-label="品號"></td>
+ <td><input type="text" class="w-ten" data-f="ten" value="${esc(r.ten)}" aria-label="品名"><div class="tc">${esc(toTCVN(r.ten))}</div></td>
+ <td><input type="text" class="w-mau" data-f="mau" list="colors" value="${esc(r.mau)}" aria-label="顏色"></td>
+ <td><input type="number" class="w-n" data-f="qty" value="${esc(r.qty)}" step="any" aria-label="數量"><div class="src num">${esc(r.it.unit)}</div></td>
+ <td><input type="number" class="w-n" data-f="price" value="${esc(r.price)}" step="any" aria-label="單價"></td>
+ <td><span class="st ${r.st}">${LBL[r.st]}</span>${r.why?`<div class="src" style="max-width:200px">${esc(r.why)}</div>`:''}</td></tr>`).join('');
+ const curs=[...new Set(rows.map(r=>r.o.cur))],w=[];
+ if(curs.length>1)w.push('選到不同幣別的單（'+curs.join('、')+'），EFFECT 一張發票通常只能一種幣別。');
+ if(curs.some(c=>/USD/.test(c)))w.push('USD 的單：NGTE／VND 欄目前留空，請確認 EFFECT 要不要填。');
+ if(rows.some(r=>!isGoods(r.it)))w.push('選到非黏扣帶品項（運費、染色費、加工品等），請確認要不要放進發票。');
+ const bad=rows.filter(r=>r.st==='manual').length;if(bad)w.push(`還有 ${bad} 項要手填品號或品名。`);
+ $('warns').innerHTML=w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
+$('res').addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!f)return;
+ const uid=t.closest('tr').dataset.u,r=build().find(x=>x.uid===uid);let v=t.value.trim();if(f==='qty'||f==='price')v=v===''?'':Number(v);
+ (edits[uid]??={})[f]=v;
+ if(f in FLD)logFix(r,f,v);
+ if(f==='ma'||f==='ten'){const d=DICT.items[r.k]||{ma:r.ma,ten:r.ten};d[f]=v;DICT.items[r.k]=d;delete edits[uid].ma;delete edits[uid].ten;saveDict()}
+ if(f==='mau'){DICT.colors[r.ck]=v;delete edits[uid].mau;saveDict()}
+ renderRes()});
+
+function logFix(r,f,v){
+ const def=f==='mau'?inferColor(r.it):ruleConvert(r.it)[f]||'',id=r.k+'|'+f;
+ LOG=LOG.filter(x=>x.id!==id);
+ if(String(v)!==String(def))LOG.unshift({id,t:new Date().toLocaleString('sv-SE').slice(0,16),cust:r.o.cust,no:r.o.no,pn:r.it.pn,name:r.it.name,colName:r.it.colName,note:r.it.note,unit:r.it.unit,field:f,def,fix:v});
+ store('m2e_log',LOG);renderLog()}
+function renderLog(){
+ $('logcnt').textContent=LOG.length?`（${LOG.length} 筆）`:'（還沒有）';
+ $('logb').innerHTML=LOG.length?LOG.map((x,i)=>`<tr><td class="lf">${esc(x.t)}</td><td>${esc(x.cust)}</td><td>${esc(x.no)}</td><td>${esc(x.pn)}</td><td>${esc(x.name)}<div class="src">${esc(x.colName)}${x.note?' / '+esc(x.note):''}</div></td><td>${esc(x.unit)}</td><td class="lf">${FLD[x.field]}</td><td><span class="old">${esc(x.def)||'（空白）'}</span> → <span class="new">${esc(x.fix)||'（空白）'}</span></td><td><button type="button" class="del" data-k="${i}" aria-label="刪除這筆" style="min-height:32px;padding:0 10px">×</button></td></tr>`).join('')
+  :'<tr><td colspan="9" class="mute">尚無紀錄。在第 3 步修改品號、品名或顏色後，會記錄在這裡。</td></tr>'}
+$('logb').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){LOG.splice(+k,1);store('m2e_log',LOG);renderLog()}};
+$('logcopy').onclick=async()=>{
+ const H=['時間','客戶','受訂單號','MIS料號','中文品名','色名','備註','計價單位','欄位','系統預設','修正後'];
+ const txt=toTSV([H,...LOG.map(x=>[x.t,x.cust,x.no,x.pn,x.name,x.colName,x.note,x.unit,FLD[x.field],x.def,x.fix])]);
+ $('logout').value=txt;
+ try{await navigator.clipboard.writeText(txt);$('logmsg').textContent=`已複製 ${LOG.length} 筆`;$('logout').hidden=true}
+ catch(e){$('logout').hidden=false;$('logout').select();$('logmsg').textContent='請在下面框框按 Ctrl+C'}};
+let clrArm=false;
+$('logclr').onclick=e=>{if(!clrArm){clrArm=true;e.target.textContent='再按一次確定清空';setTimeout(()=>{clrArm=false;e.target.textContent='清空紀錄'},3000);return}
+ LOG=[];store('m2e_log',LOG);renderLog();clrArm=false;e.target.textContent='清空紀錄'};
+renderLog();
+
+$('copy').onclick=async()=>{
+ const rows=build().map(r=>effectRow(r,TK));if($('hdr').checked)rows.unshift(HEAD);
+ const txt=toTSV(rows);$('out').value=txt;
+ try{await navigator.clipboard.writeText(txt);$('msg').textContent=`已複製 ${rows.length-($('hdr').checked?1:0)} 列，到 EFFECT 貼上即可。`;$('out').hidden=true}
+ catch(e){$('out').hidden=false;$('out').select();$('msg').textContent='瀏覽器不讓自動複製，請在下面框框按 Ctrl+C。'}};
+
+$('exp').onclick=()=>{$('dictbox').value=JSON.stringify(DICT,null,1);$('dictbox').select()};
+$('imp').onclick=()=>{try{const d=JSON.parse($('dictbox').value);Object.assign(DICT.items,d.items||{});Object.assign(DICT.colors,d.colors||{});saveDict();renderRes();$('dictbox').value='';$('dictcnt').textContent+='　匯入完成'}catch(e){$('dictcnt').textContent='格式不對，匯入失敗'}};
+}
+</script>
+</body>
+</html>
