@@ -55,7 +55,7 @@ th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;backgroun
 <div class="flow">
 <div><b>MIS 出貨單 .xls</b>助理已選好這次要出的項目與數量</div><i>→</i>
 <div><b>① 上傳</b>跨兩頁自動接起來</div><i>→</i>
-<div><b>② 自動帶出</b>品號、品名：從品名文字推<br>顏色：查標準色表<br>總價、稅額：自動算</div><i>→</i>
+<div><b>② 自動帶出</b>品號、品名：從品名文字推<br>顏色：查標準色表<br>總價、稅額：自動算<br>品名有 (TW)：該列用進口再賣科目</div><i>→</i>
 <div class="hand"><b>③ 核對、修改</b>黃色格要看；客戶色（D000）留空白，看紙本判斷</div><i>→</i>
 <div><b>④ 複製 → EFFECT 貼上</b>越南文自動轉 TCVN3</div>
 </div>
@@ -71,9 +71,6 @@ th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;backgroun
 <style>
 .info{display:flex;gap:6px 22px;flex-wrap:wrap;margin:0 0 12px;font-size:14px}
 .info span{color:var(--mute)}.info b{font-weight:700;margin-left:4px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0;min-height:38px;background:var(--soft)}
-.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:700}
 .st{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid currentColor}
 .st.rule,.st.dict{color:var(--ok)}.st.guess{color:var(--warn)}.st.manual{color:var(--bad)}
 .out td{vertical-align:middle}
@@ -93,13 +90,9 @@ th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;backgroun
 <h2><b>2</b>核對、修改後複製到 EFFECT</h2>
 <div class="row" id="pick" hidden><label class="mute">這個檔案有多張出貨單：<select id="ship" aria-label="出貨單"></select></label></div>
 <div class="info" id="info"></div>
-<div class="row">
-<span class="mute">會計科目：</span>
-<div class="seg" role="group" aria-label="會計科目"><button type="button" id="mN" aria-pressed="true">一般</button><button type="button" id="mI" aria-pressed="false">進口再賣</button></div>
-<span class="mute" id="tkshow"></span>
-</div>
-<p class="mute" style="margin:0 0 10px">品名照一般越南文輸入，複製時自動轉成 TCVN3（灰字是轉換結果）。黃色格要確認。品號、品名改過會存進對照表；顏色、數量、單價只改這一次。總價＝數量×單價、稅額＝總價×稅率，都逐列四捨五入，不能在這裡改。</p>
-<div class="scroll"><table class="out"><thead><tr><th>出貨單原文</th><th>MA VLSPHH 品號</th><th>TEN 品名（越南文）</th><th>MAU 顏色</th><th class="num">SO LUONG 數量</th><th class="num">DON GIA 單價</th><th class="num">VND 總價</th><th class="num">THUE VAT 稅額</th><th>狀態</th></tr></thead><tbody id="res"></tbody><tfoot id="foot"></tfoot></table></div>
+<p class="mute" style="margin:0 0 6px" id="tkshow"></p>
+<p class="mute" style="margin:0 0 10px">品名照一般越南文輸入，複製時自動轉成 TCVN3（灰字是轉換結果）。黃色格要確認。「進口」欄：品名有 (TW) 會自動勾，用進口再賣科目；不對可以手動改。品號、品名改過會存進對照表；顏色、數量、單價只改這一次。總價＝數量×單價、稅額＝總價×稅率，都逐列四捨五入，不能在這裡改。</p>
+<div class="scroll"><table class="out"><thead><tr><th>出貨單原文</th><th>MA VLSPHH 品號</th><th>TEN 品名（越南文）</th><th>MAU 顏色</th><th class="num">SO LUONG 數量</th><th class="num">DON GIA 單價</th><th class="num">VND 總價</th><th class="num">THUE VAT 稅額</th><th>進口</th><th>狀態</th></tr></thead><tbody id="res"></tbody><tfoot id="foot"></tfoot></table></div>
 <datalist id="colors"></datalist>
 <div id="warns"></div>
 <div class="row" style="margin-top:14px">
@@ -180,7 +173,7 @@ function nameConvert(it){
  if(!wm||hook===loop)return{ma:'',ten:'',st:'manual',why:'品名看不出寬度或勾毛面，請手填'};
  const W=String(+wm[1]),face=hook?'A':'B';
  const kb=/無邊/.test(n),glue=/背膠/.test(n),nb=loop&&/不刷毛/.test(n),tn=/TN/i.test(n),ny=/耐酚黃/.test(n);
- const rest=n.replace(wm[0],'').replace('0.22','').replace(/不刷毛|毛面|勾|毛|無邊|背膠|TN|耐酚黃/gi,'');
+ const rest=n.replace(/[（(]TW[)）]/gi,'').replace(wm[0],'').replace('0.22','').replace(/不刷毛|毛面|勾|毛|無邊|背膠|TN|耐酚黃/gi,'');
  const why=[],note=[];
  let ten='Đai dán '+(hook?'gai':'bông'),suf='001';
  if(glue){ten+=' bôi keo';suf='0002'}
@@ -195,6 +188,9 @@ function nameConvert(it){
  if(glue&&tn)why.push('TN＋背膠');
  if(rest)why.push('品名有沒看過的字「'+rest+'」');
  return{ma,ten,st:why.length?'guess':'rule',why:why.length?'請確認（'+why.join('、')+'）':note.join('')}}
+
+/* 品名有 (TW) ＝ 進口再賣，該列用進口科目 */
+const isImport=it=>/[（(]\s*TW\s*[)）]/i.test(String(it.name));
 
 /* 標準色表 */
 const STD_DEFAULT=`A170 Black
@@ -240,7 +236,7 @@ const lineTax=(amt,rate)=>Math.round(+(amt*Number(rate)/100).toFixed(6));
 const HEAD=['CHI TIET CAC KHOAN','MA VLSPHH','TEN','MAU','SO LUONG','DON GIA','NGTE','VND','THUE VAT','%CK','TIEN CK','TK NO VAT','TK CO VAT','TK GIA VON','TK KHO'];
 function effectRow(r,tk){const ten=toTCVN(r.ten);return[ten,r.ma,ten,toTCVN(r.mau),r.qty,r.price,'',r.amt,r.tax,'','',tk[0],tk[1],tk[2],tk[3]]}
 const toTSV=rows=>rows.map(r=>r.map(c=>String(c??'').replace(/[\t\r\n]+/g,' ')).join('\t')).join('\r\n');
-if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseShip,nameConvert,parseStd,stdColor,STD_DEFAULT,lineAmt,lineTax,effectRow,toTSV,HEAD};
+if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseShip,nameConvert,isImport,parseStd,stdColor,STD_DEFAULT,lineAmt,lineTax,effectRow,toTSV,HEAD};
 </script>
 <script>
 {
@@ -250,22 +246,21 @@ const fmt=n=>n===''||n==null||isNaN(n)?'':Number(n).toLocaleString('en-US',{maxi
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-let SHIPS=[],CUR=null,edits={},MODE='N';
+let SHIPS=[],CUR=null,edits={};
 let LOG=load('m2e_log2',[]);
 let DICT=load('m2e_dict2',{items:{}});DICT.items??={};
 let STDTXT=load('m2e_std',STD_DEFAULT),STD=parseStd(STDTXT);
 const TK=load('m2e_tk2',{N:['131','33311','6322','1552'],I:['131','33311','6322','1561']});
 let RATE=load('m2e_rate',8);
 const FLD={ma:'品號',ten:'品名'};
-const tk=()=>TK[MODE];
 
 /* 設定 */
 $('rate').value=RATE;$('rate').oninput=()=>{RATE=$('rate').value===''?0:Number($('rate').value);store('m2e_rate',RATE);refresh()};
 const TKL=['TK NO VAT','TK CO VAT','TK GIA VON','TK KHO'];
 for(const m of ['N','I']){$('tk'+m).innerHTML=TKL.map((l,i)=>`<label>${l}<input type="text" data-m="${m}" data-i="${i}" value="${esc(TK[m][i])}"></label>`).join('');
  $('tk'+m).oninput=e=>{const t=e.target;TK[t.dataset.m][+t.dataset.i]=t.value.trim();store('m2e_tk2',TK);showTk()}}
-function showTk(){$('mN').setAttribute('aria-pressed',MODE==='N');$('mI').setAttribute('aria-pressed',MODE==='I');$('tkshow').textContent=tk().join(' / ')}
-$('mN').onclick=()=>{MODE='N';showTk()};$('mI').onclick=()=>{MODE='I';showTk()};showTk();
+function showTk(){$('tkshow').textContent=`會計科目　一般：${TK.N.join(' / ')}　｜　進口再賣（品名有 (TW)）：${TK.I.join(' / ')}`}
+showTk();
 
 function showStd(){$('stdbox').value=STDTXT;$('stdcnt').textContent=`（${Object.keys(STD).length} 個色號）`}
 $('stdsave').onclick=()=>{STDTXT=$('stdbox').value;STD=parseStd(STDTXT);store('m2e_std',STDTXT);showStd();$('stdmsg').textContent='已儲存';refresh()};
@@ -299,7 +294,7 @@ async function readFile(f){
  $('stat').textContent=`讀到 ${SHIPS.length} 張出貨單：`+SHIPS.map(s=>`${s.no}（${s.cust}，${s.items.length} 項）`).join('、');
  $('pick').hidden=SHIPS.length<2;
  $('ship').innerHTML=SHIPS.map((s,i)=>`<option value="${i}">${esc(s.no)}　${esc(s.cust)}　${s.items.length} 項</option>`).join('');
- CUR=SHIPS[0];MODE='N';showTk();render()}
+ CUR=SHIPS[0];render()}
 $('file').onclick=e=>{if(!okReload())e.preventDefault()};
 $('file').onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
@@ -310,7 +305,7 @@ $('ship').onchange=()=>{if(dirty()&&!confirm('換一張出貨單會清掉這張�
 const keyOf=it=>'S|'+CUR.cust+'|'+it.name.replace(/\s+/g,' ')+'|'+it.qunit;
 function build(){if(!CUR)return[];
  return CUR.items.map(it=>{const k=keyOf(it),d=DICT.items[k],r=nameConvert(it),e=edits[it.uid]||{},c=stdColor(it.col,STD);
-  const row={uid:it.uid,it,k,r,ma:e.ma??d?.ma??r.ma,ten:e.ten??d?.ten??r.ten,mau:e.mau??c.mau,qty:e.qty??it.qty,price:e.price??it.price};
+  const row={uid:it.uid,it,k,r,imp:e.imp??isImport(it),ma:e.ma??d?.ma??r.ma,ten:e.ten??d?.ten??r.ten,mau:e.mau??c.mau,qty:e.qty??it.qty,price:e.price??it.price};
   row.amt=lineAmt(row.qty,row.price);row.tax=lineTax(row.amt,RATE);
   row.st=d?'dict':r.st;const why=[d?'用對照表':r.why];
   if(!row.mau&&e.mau===undefined)why.push(c.why);
@@ -329,12 +324,13 @@ function render(){
  <td><input type="text" class="w-mau" data-f="mau" list="colors" aria-label="顏色"></td>
  <td><input type="number" class="w-n" data-f="qty" step="any" aria-label="數量"></td>
  <td><input type="number" class="w-n" data-f="price" step="any" aria-label="單價"></td>
- <td class="num" data-c="amt"></td><td class="num" data-c="tax"></td><td data-c="st"></td></tr>`).join('');
+ <td class="num" data-c="amt"></td><td class="num" data-c="tax"></td><td><input type="checkbox" data-f="imp" aria-label="進口再賣" style="width:20px;height:20px;accent-color:var(--acc)"></td><td data-c="st"></td></tr>`).join('');
  refresh(true)}
 function refresh(all){
  if(!CUR)return;const rows=build(),act=document.activeElement;
  for(const r of rows){const tr=$('res').querySelector(`tr[data-u="${CSS.escape(r.uid)}"]`);if(!tr)continue;
   for(const f of ['ma','ten','mau','qty','price']){const i=tr.querySelector(`[data-f="${f}"]`);if(all||i!==act)i.value=r[f]??''}
+  tr.querySelector('[data-f="imp"]').checked=r.imp;
   tr.querySelector('[data-f="ma"]').classList.toggle('need',r.needName);tr.querySelector('[data-f="ten"]').classList.toggle('need',r.needName);
   tr.querySelector('[data-f="mau"]').classList.toggle('need',r.needMau);
   tr.querySelector('.tc').textContent=toTCVN(r.ten);
@@ -342,7 +338,8 @@ function refresh(all){
   tr.querySelector('[data-c="st"]').innerHTML=`<span class="st ${r.st}">${LBL[r.st]}</span>${r.why?`<div class="src" style="max-width:220px">${esc(r.why)}</div>`:''}`}
  const sum=f=>rows.reduce((a,r)=>a+(Number(r[f])||0),0),q=sum('qty'),a=sum('amt'),t=sum('tax');
  const cmp=(v,ref)=>ref===undefined||ref===''?'':Math.abs(v-ref)<0.001?'<span class="chk ok">✓ 和出貨單合計一致</span>':`<span class="chk bad">✗ 出貨單合計 ${fmt(ref)}，差 ${fmt(v-ref)}</span>`;
- $('foot').innerHTML=`<tr><td colspan="4">合計（${rows.length} 列）</td><td class="num">${fmt(q)}${cmp(q,CUR.totQty)}</td><td></td><td class="num">${fmt(a)}${cmp(a,CUR.totAmt)}</td><td class="num">${fmt(t)}<span class="chk" style="color:var(--mute)">稅率 ${fmt(RATE)}%</span></td><td></td></tr>`;
+ const ni=rows.filter(r=>r.imp).length;
+ $('foot').innerHTML=`<tr><td colspan="4">合計（${rows.length} 列${ni?`，其中進口再賣 ${ni} 列`:''}）</td><td class="num">${fmt(q)}${cmp(q,CUR.totQty)}</td><td></td><td class="num">${fmt(a)}${cmp(a,CUR.totAmt)}</td><td class="num">${fmt(t)}<span class="chk" style="color:var(--mute)">稅率 ${fmt(RATE)}%</span></td><td class="num">${ni||''}</td><td></td></tr>`;
  const w=[];
  if(CUR.cur&&CUR.cur!=='VND')w.push('這張單的幣別是 '+CUR.cur+'，NGTE／VND 欄要怎麼填請先和會計確認。');
  if(CUR.kind&&CUR.kind!=='黏扣帶')w.push('這張單是「'+CUR.kind+'」，換算規則目前只做黏扣帶，品號、品名請逐項確認。');
@@ -352,7 +349,7 @@ function refresh(all){
  if(nm)w.push(`有 ${nm} 項顏色空白（客戶色或不在標準色表），可以在這裡填，或貼到 EFFECT 後再補。`);
  $('warns').innerHTML=w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
 $('res').addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f)return;
- const uid=t.closest('tr').dataset.u;let v=t.value;if(f==='qty'||f==='price')v=v===''?0:Number(v);else v=v.trim();
+ const uid=t.closest('tr').dataset.u;let v=t.value;if(f==='imp')v=t.checked;else if(f==='qty'||f==='price')v=v===''?0:Number(v);else v=v.trim();
  (edits[uid]??={})[f]=v;refresh()});
 $('res').addEventListener('change',e=>{const t=e.target,f=t.dataset.f;if(!(f in FLD))return;
  const r=build().find(x=>x.uid===t.closest('tr').dataset.u),v=t.value.trim();
@@ -380,9 +377,9 @@ $('logclr').onclick=e=>{if(!clrArm){clrArm=true;e.target.textContent='再按一�
 renderLog();
 
 $('copy').onclick=async()=>{
- const rows=build().map(r=>effectRow(r,tk()));if($('hdr').checked)rows.unshift(HEAD);
+ const B=build(),ni=B.filter(r=>r.imp).length,rows=B.map(r=>effectRow(r,r.imp?TK.I:TK.N));if($('hdr').checked)rows.unshift(HEAD);
  const n=rows.length-($('hdr').checked?1:0),txt=toTSV(rows);$('out').value=txt;
- const tag=MODE==='I'?'（進口再賣科目）':'';
+ const tag=ni?`（其中 ${ni} 列進口再賣，科目 ${TK.I[3]}）`:'';
  try{await navigator.clipboard.writeText(txt);$('msg').textContent=`已複製 ${n} 列${tag}，到 EFFECT 貼上即可。`;$('out').hidden=true}
  catch(e){$('out').hidden=false;$('out').select();$('msg').textContent='瀏覽器不讓自動複製，請在下面框框按 Ctrl+C。'}};
 }
