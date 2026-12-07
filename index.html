@@ -11,7 +11,9 @@
    PICTURE: the working table itself — shipment lines become EFFECT rows
    COLOUR/TYPE: ice ground, ink, hot pink accent; Space Grotesk + Noto Sans TC
    LAYOUT: three numbered steps stacked, wide tables scroll sideways */
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3242);--ink:light-dark(#06222e,#e4f3f8);--mute:light-dark(#4a6b78,#9cbcc8);--line:light-dark(#c4e0ea,#1d4a5c);--soft:light-dark(#f2fafc,#0a2a38);--acc:#ff2e7e;--ok:light-dark(#0b7a55,#5fd4a6);--warn:light-dark(#a35c00,#ffc266);--bad:light-dark(#c0123c,#ff7a9a)}
+/* 不用 light-dark()：Win7 的 Chrome 109／Firefox 115 不支援，整頁顏色會失效 */
+:root{color-scheme:light dark;--bg:#dff1f7;--card:#fff;--ink:#06222e;--mute:#4a6b78;--line:#c4e0ea;--soft:#f2fafc;--ok:#0b7a55;--warn:#a35c00;--bad:#c0123c;--needbg:#fff4d6;--acc:#ff2e7e}
+@media (prefers-color-scheme:dark){:root{--bg:#06222e;--card:#0c3242;--ink:#e4f3f8;--mute:#9cbcc8;--line:#1d4a5c;--soft:#0a2a38;--ok:#5fd4a6;--warn:#ffc266;--bad:#ff7a9a;--needbg:#4a3510}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
@@ -77,7 +79,7 @@ th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;backgroun
 .out input{width:100%}
 .out .w-ma{width:120px}.out .w-ten{min-width:220px}.out .w-mau{width:120px}.out .w-n{width:86px;text-align:right}
 .out td.o{white-space:nowrap}
-.out input.need{background:light-dark(#fff4d6,#4a3510);border-color:var(--warn)}
+.out input.need{background:var(--needbg);border-color:var(--warn)}
 .tc{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:3px;white-space:pre}
 .src{font-size:12px;color:var(--mute)}
 .out tfoot td{font-weight:700;background:var(--soft);border-top:2px solid var(--line)}
