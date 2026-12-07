@@ -237,7 +237,7 @@ const lineTax=(amt,rate)=>Math.round(+(amt*Number(rate)/100).toFixed(6));
 /* 一列 EFFECT（15 欄，跟 Sheet1 範本一樣） */
 const HEAD=['CHI TIET CAC KHOAN','MA VLSPHH','TEN','MAU','SO LUONG','DON GIA','NGTE','VND','THUE VAT','%CK','TIEN CK','TK NO VAT','TK CO VAT','TK GIA VON','TK KHO'];
 function effectRow(r,tk){const ten=toTCVN(r.ten);return[ten,r.ma,ten,toTCVN(r.mau),r.qty,r.price,'',r.amt,r.tax,'','',tk[0],tk[1],tk[2],tk[3]]}
-const toTSV=rows=>rows.map(r=>r.map(c=>String(c??'').replace(/[\t\r\n]+/g,' ')).join('\t')).join('\r\n');
+const toTSV=rows=>rows.map(r=>r.map(c=>String(c??'').replace(/[\t\r\n]+/g,' ')).join('\t')+'\r\n').join('');/* 最後一列也要換行，EFFECT 才會收最後一列 */
 if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseShip,nameConvert,isImport,parseStd,stdColor,STD_DEFAULT,lineAmt,lineTax,effectRow,toTSV,HEAD};
 </script>
 <script>
