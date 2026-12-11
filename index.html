@@ -67,6 +67,8 @@ th{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap;backgroun
 <section class="card">
 <h2><b>1</b>上傳出貨單</h2>
 <label class="drop" id="drop"><input type="file" id="file" accept=".xls,.xlsx"><span class="mute">選擇檔案，或把 MIS 匯出的出貨單 Excel 檔（.xls）拖到這裡</span></label>
+<p style="margin:12px 0 6px"><b>或直接貼上：</b><span class="mute">在遠端電腦打開出貨單 Excel，按 Ctrl+A 全選、Ctrl+C 複製，回到這裡點下面框框按 Ctrl+V。</span></p>
+<textarea id="paste" rows="3" style="width:100%;box-sizing:border-box;font:inherit" placeholder="在這裡按 Ctrl+V 貼上整張出貨單" aria-label="貼上出貨單"></textarea>
 <p id="stat" style="margin:10px 0 0"></p>
 </section>
 
@@ -168,6 +170,42 @@ function parseShip(rows){
  }
  return ships.filter(x=>x.items.length)}
 
+/* 從 Excel 複製貼上的文字（TSV）→ 二維陣列，給 parseShip 用。
+   Excel 複製出來的是「畫面上看到的字」：數字有千分位、小數位，遠端電腦可能是越南格式（1.651,0000）。
+   先看整份用哪種分隔符號，再轉回數字。欄位以「客戶訂單號碼」那格對齊到第 1 欄（沒從 A 欄開始選也可以）。 */
+function splitTSV(text){
+ const rows=[];let row=[],cell='',q=false,i=0;text=String(text).replace(/\r\n?/g,'\n');
+ for(;i<text.length;i++){const c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c;continue}
+  if(c==='"'&&cell===''){q=true;continue}
+  if(c==='\t'){row.push(cell);cell='';continue}
+  if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';continue}
+  cell+=c}
+ if(cell!==''||row.length){row.push(cell);rows.push(row)}
+ return rows}
+function numLocale(cells){
+ let en=0,vn=0;
+ for(const s0 of cells){const s=String(s0).trim();if(!/^-?[\d.,]+$/.test(s)||!/\d/.test(s))continue;
+  const d=s.lastIndexOf('.'),c=s.lastIndexOf(',');
+  if(d>=0&&c>=0){if(d>c)en++;else vn++;continue}
+  const p=Math.max(d,c);if(p<0)continue;
+  const n=(s.match(/[.,]/g)||[]).length,tail=s.length-p-1;
+  if(n>1){if(d>=0)vn++;else en++;continue}  /* 1.234.567 只會是千分位 */
+  if(tail!==3){if(d>=0)en++;else vn++}       /* 只有一個符號、後面不是 3 位 → 是小數點 */
+ }
+ return vn>en?'vn':'en'}
+function toNumCell(s0,loc){
+ const s=String(s0).replace(/[\s ]/g,'');
+ if(!/^-?[\d.,]*\d[\d.,]*$/.test(s))return s0;
+ const t=loc==='vn'?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+ return /^-?\d+(\.\d+)?$/.test(t)?Number(t):s0}
+function pasteRows(text){
+ const raw=splitTSV(text);
+ let off=0;for(const r of raw){const k=r.findIndex(c=>/^\s*客戶訂單號碼\s*[：:]/.test(c));if(k>=0){off=k;break}}
+ const rows=raw.map(r=>r.slice(off));
+ const loc=numLocale(rows.flat());
+ return rows.map(r=>r.map((c,j)=>j===0?String(c).trim():toNumCell(c,loc)))}
+
 /* 出貨單品名 → EFFECT 品號／品名（規則） */
 function nameConvert(it){
  const n=String(it.name).replace(/\s+/g,'');
@@ -238,7 +276,7 @@ const lineTax=(amt,rate)=>Math.round(+(amt*Number(rate)/100).toFixed(6));
 const HEAD=['CHI TIET CAC KHOAN','MA VLSPHH','TEN','MAU','SO LUONG','DON GIA','NGTE','VND','THUE VAT','%CK','TIEN CK','TK NO VAT','TK CO VAT','TK GIA VON','TK KHO'];
 function effectRow(r,tk){const ten=toTCVN(r.ten);return[ten,r.ma,ten,toTCVN(r.mau),r.qty,r.price,'',r.amt,r.tax,'','',tk[0],tk[1],tk[2],tk[3]]}
 const toTSV=rows=>rows.map(r=>r.map(c=>String(c??'').replace(/[\t\r\n]+/g,' ')).join('\t')+'\r\n').join('');/* 最後一列也要換行，EFFECT 才會收最後一列 */
-if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseShip,nameConvert,isImport,parseStd,stdColor,STD_DEFAULT,lineAmt,lineTax,effectRow,toTSV,HEAD};
+if(typeof module!=='undefined')module.exports={toTCVN,fromTCVN,parseShip,splitTSV,numLocale,pasteRows,nameConvert,isImport,parseStd,stdColor,STD_DEFAULT,lineAmt,lineTax,effectRow,toTSV,HEAD};
 </script>
 <script>
 {
@@ -289,15 +327,22 @@ async function readFile(f){
  if(!f)return;
  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const all=[];
   for(const n of wb.SheetNames)all.push(...parseShip(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})));
-  SHIPS=all}
- catch(e){$('stat').textContent='讀不到 '+f.name+'：'+e.message;return}
- edits={};
- if(!SHIPS.length){$('stat').textContent='這個檔案裡找不到出貨單（請確認是 MIS 出貨單匯出的 .xls）。';$('s2').hidden=true;CUR=null;return}
+  useShips(all,'這個檔案裡找不到出貨單（請確認是 MIS 出貨單匯出的 .xls）。')}
+ catch(e){$('stat').textContent='讀不到 '+f.name+'：'+e.message}}
+function readPaste(t){
+ if(!String(t).trim())return;
+ try{useShips(parseShip(pasteRows(t)),'貼上的內容裡找不到出貨單。請在 Excel 按 Ctrl+A 全選整張再複製（要包含最上面「客戶訂單號碼」那幾行）。')}
+ catch(e){$('stat').textContent='貼上的內容讀不懂：'+e.message}}
+function useShips(all,none){
+ SHIPS=all;edits={};
+ if(!SHIPS.length){$('stat').textContent=none;$('s2').hidden=true;CUR=null;return}
  $('stat').textContent=`讀到 ${SHIPS.length} 張出貨單：`+SHIPS.map(s=>`${s.no}（${s.cust}，${s.items.length} 項）`).join('、');
  $('pick').hidden=SHIPS.length<2;
  $('ship').innerHTML=SHIPS.map((s,i)=>`<option value="${i}">${esc(s.no)}　${esc(s.cust)}　${s.items.length} 項</option>`).join('');
  CUR=SHIPS[0];render()}
 $('file').onclick=e=>{if(!okReload())e.preventDefault()};
+$('paste').onpaste=e=>{const t=(e.clipboardData||window.clipboardData).getData('text');e.preventDefault();if(!okReload())return;$('paste').value='';readPaste(t)};
+$('paste').oninput=()=>{const t=$('paste').value;if(/	/.test(t)&&okReload()){$('paste').value='';readPaste(t)}};
 $('file').onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
 dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');if(okReload())readFile(e.dataTransfer.files[0])};
